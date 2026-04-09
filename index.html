@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robot Voice Controller</title>
+<title>ESP32 Robot Car</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Share+Tech+Mono&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
   :root{
     --bg:#0a0e17;--panel:#0d1525;--accent:#00d4ff;--accent2:#ff6b35;
     --green:#39ff14;--red:#ff1744;--text:#c8d8e8;--border:#1a2840;
@@ -13,165 +13,389 @@
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;
        min-height:100vh;display:flex;flex-direction:column;align-items:center;
-       justify-content:center;padding:20px;
        background-image:radial-gradient(ellipse at 50% 0%,#0d1f3c 0%,#0a0e17 70%);}
+  h1{font-family:'Orbitron',sans-serif;font-size:clamp(1.2rem,4vw,2rem);
+     color:var(--accent);text-align:center;padding:18px 10px 4px;
+     text-shadow:0 0 20px var(--accent),0 0 40px rgba(0,212,255,.3);
+     letter-spacing:.12em;}
+  .subtitle{font-size:.75rem;color:#4a6a8a;letter-spacing:.2em;margin-bottom:14px;text-align:center;}
 
-  h1{font-family:'Orbitron',sans-serif;font-size:clamp(1rem,5vw,1.6rem);
-     color:var(--accent);text-align:center;margin-bottom:4px;
-     text-shadow:0 0 20px var(--accent);}
-  .sub{font-size:.7rem;color:#4a6a8a;letter-spacing:.2em;text-align:center;margin-bottom:24px;}
+  /* ── IP Banner ── */
+  .ip-banner{width:min(96vw,860px);padding:0 8px 10px;}
+  .ip-inner{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+            padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .ip-label{font-size:.68rem;color:#4a6a8a;letter-spacing:.12em;white-space:nowrap;}
+  .ip-inner input{flex:1;min-width:140px;background:#060b13;border:1px solid var(--border);
+                  color:var(--text);padding:8px 10px;border-radius:6px;
+                  font-family:'Share Tech Mono',monospace;font-size:.85rem;}
+  .ip-inner input:focus{outline:none;border-color:var(--accent);}
+  .ip-save{padding:8px 14px;background:var(--accent);color:#000;border:none;
+           border-radius:6px;cursor:pointer;font-family:'Orbitron',sans-serif;
+           font-size:.6rem;letter-spacing:.1em;white-space:nowrap;}
+  .conn-dot{width:10px;height:10px;border-radius:50%;background:#333;flex-shrink:0;
+            transition:background .3s;}
+  .conn-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green);}
+  .conn-dot.err{background:var(--red);}
 
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;
-        padding:20px;width:min(95vw,420px);position:relative;overflow:hidden;}
+  /* ── Grid ── */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(96vw,860px);padding:0 8px 24px;}
+  @media(max-width:580px){.grid{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;
+        padding:18px;position:relative;overflow:hidden;}
   .card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
                 background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+  .card-title{font-family:'Orbitron',sans-serif;font-size:.7rem;letter-spacing:.15em;
+              color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
 
-  /* IP input */
-  .ip-row{display:flex;gap:8px;margin-bottom:16px;}
-  .ip-row input{flex:1;background:#060b13;border:1px solid var(--border);color:var(--text);
-                padding:10px 12px;border-radius:7px;font-family:inherit;font-size:.85rem;}
-  .ip-row input:focus{outline:none;border-color:var(--accent);}
-  .btn-save{padding:10px 14px;background:var(--accent);color:#000;border:none;
-            border-radius:7px;cursor:pointer;font-family:'Orbitron',sans-serif;
-            font-size:.65rem;letter-spacing:.1em;}
+  /* ── Direction pad ── */
+  .dpad{display:grid;grid-template-columns:repeat(3,64px);
+        grid-template-rows:repeat(3,64px);gap:6px;justify-content:center;margin:4px auto;}
+  .btn{border:none;cursor:pointer;border-radius:8px;font-family:'Orbitron',sans-serif;
+       font-size:1.4rem;transition:all .12s;user-select:none;
+       background:#111d2e;border:1px solid #1e3050;color:var(--text);}
+  .btn:hover{background:#162338;border-color:var(--accent);color:var(--accent);
+             box-shadow:0 0 12px rgba(0,212,255,.3);}
+  .btn:active,.btn.active{background:var(--accent);color:#000;border-color:var(--accent);
+                           box-shadow:0 0 20px var(--accent);}
+  .btn-stop{background:#1a0a0a;border-color:#4a0000;color:var(--red);}
+  .btn-stop:hover{background:#2a0a0a;border-color:var(--red);color:var(--red);
+                  box-shadow:0 0 12px rgba(255,23,68,.4);}
+  .btn-stop.active{background:var(--red);color:#fff;}
 
-  /* Mic button */
-  .mic-wrap{text-align:center;margin:16px 0;}
-  .mic-btn{width:110px;height:110px;border-radius:50%;border:2px solid var(--accent2);
-           background:transparent;color:var(--accent2);cursor:pointer;font-size:2.8rem;
-           transition:all .2s;display:inline-flex;align-items:center;justify-content:center;}
-  .mic-btn.listening{background:var(--accent2);color:#fff;animation:pulse 1s infinite;
-                     border-color:var(--accent2);}
+  /* ── Vitesse ── */
+  .speed-wrap{margin-top:10px;}
+  input[type=range]{width:100%;accent-color:var(--accent);height:6px;cursor:pointer;}
+  .speed-val{text-align:center;font-size:1.1rem;color:var(--accent);margin-top:4px;}
+
+  /* ── Mode ── */
+  .mode-btns{display:flex;gap:10px;margin-top:4px;}
+  .mode-btn{flex:1;padding:10px;border:1px solid var(--border);border-radius:7px;
+            background:#111d2e;color:var(--text);cursor:pointer;
+            font-family:'Orbitron',sans-serif;font-size:.65rem;letter-spacing:.1em;transition:all .15s;}
+  .mode-btn.on{background:var(--accent2);border-color:var(--accent2);color:#fff;
+               box-shadow:0 0 16px rgba(255,107,53,.4);}
+
+  /* ── Radar ── */
+  #radar-canvas{display:block;margin:0 auto;width:100%;max-width:260px;}
+  .dist-display{text-align:center;font-size:1.4rem;color:var(--green);margin-top:6px;}
+  .dist-display span{font-size:.75rem;color:#4a6a8a;}
+
+  /* ── Voix ── */
+  .voice-btn{width:100%;padding:14px;border-radius:8px;border:2px solid var(--accent2);
+             background:transparent;color:var(--accent2);cursor:pointer;
+             font-family:'Orbitron',sans-serif;font-size:.8rem;letter-spacing:.1em;
+             transition:all .2s;display:flex;align-items:center;justify-content:center;gap:10px;}
+  .voice-btn.listening{background:var(--accent2);color:#fff;animation:pulse 1s infinite;}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,53,.6);}
-                   50%{box-shadow:0 0 0 18px rgba(255,107,53,0);}}
-  .mic-label{margin-top:10px;font-size:.75rem;color:#4a6a8a;letter-spacing:.1em;}
+                   50%{box-shadow:0 0 0 12px rgba(255,107,53,0);}}
+  .voice-log{margin-top:10px;font-size:.75rem;color:#4a6a8a;min-height:36px;
+             background:#060b13;border-radius:5px;padding:8px;border:1px solid var(--border);}
 
-  /* Transcript */
-  .transcript{background:#060b13;border:1px solid var(--border);border-radius:7px;
-              padding:10px;font-size:.8rem;min-height:48px;margin-bottom:14px;color:#5a8aaa;}
-  .transcript b{color:var(--accent2);}
+  /* ── Status ── */
+  .status-row{display:flex;justify-content:space-between;margin-bottom:8px;
+              font-size:.8rem;border-bottom:1px solid var(--border);padding-bottom:6px;}
+  .status-row:last-child{border:none;margin-bottom:0;padding-bottom:0;}
+  .status-val{color:var(--accent);}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+       display:inline-block;animation:blink 1.2s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
 
-  /* Status */
-  .status-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;}
-  .stat{background:#060b13;border:1px solid var(--border);border-radius:7px;
-        padding:8px 10px;font-size:.75rem;}
-  .stat-label{color:#4a6a8a;margin-bottom:2px;}
-  .stat-val{color:var(--accent);font-size:.9rem;}
-
-  /* Dpad */
-  .dpad{display:grid;grid-template-columns:repeat(3,56px);
-        grid-template-rows:repeat(3,56px);gap:5px;justify-content:center;margin:8px auto 0;}
-  .dbtn{border:none;cursor:pointer;border-radius:7px;font-size:1.2rem;
-        background:#111d2e;border:1px solid #1e3050;color:var(--text);transition:all .12s;}
-  .dbtn:active,.dbtn.active{background:var(--accent);color:#000;}
-  .dbtn-stop{background:#1a0a0a;border-color:#4a0000;color:var(--red);}
-  .dbtn-stop:active{background:var(--red);color:#fff;}
-
-  /* Words hint */
-  .words{font-size:.68rem;color:#2a4a6a;margin-top:14px;text-align:center;line-height:1.8;}
-  .words b{color:#4a7a9a;}
-
-  .no-support{color:var(--red);font-size:.8rem;text-align:center;padding:10px;}
+  .hint{text-align:center;font-size:.7rem;color:#2a4a6a;margin-top:2px;letter-spacing:.05em;}
 </style>
 </head>
 <body>
 
-<h1>🤖 ROBOT VOICE</h1>
-<p class="sub">CONTRÔLEUR HTTPS → ESP32</p>
+<h1>🤖 ESP32 ROBOT CAR</h1>
+<p class="subtitle">WIFI · VOICE · ULTRASON</p>
 
-<div class="card">
-
-  <!-- IP de l'ESP32 -->
-  <div style="font-size:.7rem;color:#4a6a8a;margin-bottom:6px;letter-spacing:.1em;">ADRESSE IP DE L'ESP32</div>
-  <div class="ip-row">
-    <input type="text" id="esp-ip" placeholder="192.168.1.xx" value="">
-    <button class="btn-save" onclick="saveIP()">OK</button>
+<!-- ── IP Config Banner ── -->
+<div class="ip-banner">
+  <div class="ip-inner">
+    <span class="conn-dot" id="conn-dot"></span>
+    <span class="ip-label">IP ESP32 :</span>
+    <input type="text" id="esp-ip" placeholder="192.168.1.xx" autocomplete="off" spellcheck="false">
+    <button class="ip-save" onclick="saveIP()">CONNECTER</button>
+    <span id="conn-label" style="font-size:.7rem;color:#4a6a8a;">Non configuré</span>
   </div>
-
-  <!-- Status -->
-  <div class="status-grid">
-    <div class="stat"><div class="stat-label">Dernière cmd</div><div class="stat-val" id="s-cmd">—</div></div>
-    <div class="stat"><div class="stat-label">Connexion ESP32</div><div class="stat-val" id="s-conn">—</div></div>
-  </div>
-
-  <!-- Transcript -->
-  <div class="transcript" id="transcript">En attente de la voix...</div>
-
-  <!-- Bouton micro -->
-  <div class="mic-wrap">
-    <button class="mic-btn" id="mic-btn" onclick="toggleVoice()">🎤</button>
-    <div class="mic-label" id="mic-label">APPUYER POUR PARLER</div>
-  </div>
-
-  <!-- Mots reconnus -->
-  <div class="words">
-    Mots FR : <b>avant · arrière · gauche · droite · stop · auto · manuel</b><br>
-    Mots EN : <b>forward · back · left · right · stop</b>
-  </div>
-
-  <!-- Pad manuel -->
-  <div style="font-size:.68rem;color:#4a6a8a;letter-spacing:.1em;margin-top:16px;margin-bottom:6px;">CONTRÔLE MANUEL</div>
-  <div class="dpad">
-    <div></div>
-    <button class="dbtn" id="d-avant"   onpointerdown="send('AVANT')"   onpointerup="send('STOP')">▲</button>
-    <div></div>
-    <button class="dbtn" id="d-gauche"  onpointerdown="send('GAUCHE')"  onpointerup="send('STOP')">◄</button>
-    <button class="dbtn dbtn-stop"      onclick="send('STOP')">■</button>
-    <button class="dbtn" id="d-droite"  onpointerdown="send('DROITE')"  onpointerup="send('STOP')">►</button>
-    <div></div>
-    <button class="dbtn" id="d-arriere" onpointerdown="send('ARRIERE')" onpointerup="send('STOP')">▼</button>
-    <div></div>
-  </div>
-
 </div>
 
+<div class="grid">
+
+  <!-- DIRECTION -->
+  <div class="card">
+    <div class="card-title">🎮 DIRECTION MANUELLE</div>
+    <div class="dpad">
+      <div></div>
+      <button class="btn" id="btn-avant"
+        onpointerdown="startCmd('AVANT')" onpointerup="stopCmd()" onpointerleave="stopCmd()">▲</button>
+      <div></div>
+      <button class="btn" id="btn-gauche"
+        onpointerdown="startCmd('GAUCHE')" onpointerup="stopCmd()" onpointerleave="stopCmd()">◄</button>
+      <button class="btn btn-stop" id="btn-stop" onclick="cmd('STOP')">■</button>
+      <button class="btn" id="btn-droite"
+        onpointerdown="startCmd('DROITE')" onpointerup="stopCmd()" onpointerleave="stopCmd()">►</button>
+      <div></div>
+      <button class="btn" id="btn-arriere"
+        onpointerdown="startCmd('ARRIERE')" onpointerup="stopCmd()" onpointerleave="stopCmd()">▼</button>
+      <div></div>
+    </div>
+    <p class="hint">Clavier : ↑ ↓ ← → · Espace = STOP</p>
+
+    <div class="speed-wrap">
+      <div class="card-title" style="margin-top:12px;margin-bottom:6px;">⚡ VITESSE</div>
+      <input type="range" id="spd" min="0" max="255" value="200" oninput="setSpeed(this.value)">
+      <div class="speed-val" id="spd-val">200 / 255</div>
+    </div>
+  </div>
+
+  <!-- MODE + RADAR + STATUS -->
+  <div class="card">
+    <div class="card-title">🔧 MODE OPÉRATION</div>
+    <div class="mode-btns">
+      <button class="mode-btn on" id="mode-manuel" onclick="setMode('MANUEL')">MANUEL</button>
+      <button class="mode-btn"   id="mode-auto"   onclick="setMode('AUTO')">AUTO RADAR</button>
+    </div>
+
+    <div class="card-title" style="margin-top:18px;">📡 RADAR ULTRASON</div>
+    <canvas id="radar-canvas" width="260" height="140"></canvas>
+    <div class="dist-display" id="dist-num">--- <span>cm</span></div>
+
+    <div class="card-title" style="margin-top:14px;">📊 ÉTAT</div>
+    <div class="status-row">
+      <span>Connexion</span>
+      <span class="status-val" id="s-conn"><span class="dot" style="background:#555;animation:none;"></span> En attente</span>
+    </div>
+    <div class="status-row"><span>Commande</span><span class="status-val" id="s-cmd">—</span></div>
+    <div class="status-row"><span>Mode</span><span class="status-val" id="s-mode">MANUEL</span></div>
+    <div class="status-row"><span>Vitesse</span><span class="status-val" id="s-spd">200</span></div>
+  </div>
+
+  <!-- VOIX -->
+  <div class="card">
+    <div class="card-title">🎙️ COMMANDE VOCALE</div>
+    <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">
+      <span id="mic-icon">🎤</span>
+      <span id="voice-label">ACTIVER MICROPHONE</span>
+    </button>
+    <div class="voice-log" id="voice-log">En attente d'activation...</div>
+    <div style="font-size:.7rem;color:#2a4a6a;margin-top:8px;">
+      Mots FR : <b style="color:#4a7a9a">avant · arrière · gauche · droite · stop · auto · manuel</b>
+    </div>
+  </div>
+
+  <!-- CÂBLAGE -->
+  <div class="card">
+    <div class="card-title">🔌 CÂBLAGE ESP32</div>
+    <div style="font-size:.72rem;line-height:1.9;color:#5a8aaa;">
+      <div>IN1 → GPIO <b style="color:var(--accent)">26</b> &nbsp;|&nbsp; IN2 → GPIO <b style="color:var(--accent)">27</b></div>
+      <div>ENA → GPIO <b style="color:var(--accent)">14</b> (PWM)</div>
+      <div>IN3 → GPIO <b style="color:var(--accent)">25</b> &nbsp;|&nbsp; IN4 → GPIO <b style="color:var(--accent)">33</b></div>
+      <div>ENB → GPIO <b style="color:var(--accent)">32</b> (PWM)</div>
+      <div style="margin-top:6px;">TRIG → GPIO <b style="color:var(--accent2)">5</b> &nbsp;|&nbsp; ECHO → GPIO <b style="color:var(--accent2)">18</b></div>
+      <div style="margin-top:6px;color:#3a6a4a;">Seuil obstacle : 20 cm</div>
+      <div>Compatible L298N / L293D</div>
+    </div>
+  </div>
+
+</div><!-- end grid -->
+
 <script>
-// ── IP Storage ────────────────────────────────────────────────
+// ══════════════════════════════════════════════
+//  IP CONFIG
+// ══════════════════════════════════════════════
 let espIP = localStorage.getItem('esp32ip') || '';
-document.getElementById('esp-ip').value = espIP;
+let currentSpd = 200, currentMode = 'MANUEL';
+
+if (espIP) {
+  document.getElementById('esp-ip').value = espIP;
+  ping();
+}
 
 function saveIP() {
-  espIP = document.getElementById('esp-ip').value.trim();
+  espIP = document.getElementById('esp-ip').value.trim().replace(/\/+$/, '');
   localStorage.setItem('esp32ip', espIP);
   ping();
 }
 
+function BASE() { return 'http://' + espIP; }
+
 async function ping() {
-  const el = document.getElementById('s-conn');
-  if (!espIP) { el.textContent = 'Non configuré'; el.style.color='var(--red)'; return; }
+  const dot   = document.getElementById('conn-dot');
+  const label = document.getElementById('conn-label');
+  const sConn = document.getElementById('s-conn');
+  if (!espIP) {
+    label.textContent = 'Non configuré';
+    dot.className = 'conn-dot err';
+    return;
+  }
   try {
-    const r = await fetch(`http://${espIP}/status`, {signal: AbortSignal.timeout(3000)});
-    if (r.ok) { el.textContent = '✓ En ligne'; el.style.color='var(--green)'; }
-    else       { el.textContent = 'Erreur'; el.style.color='var(--red)'; }
+    const r = await fetch(BASE() + '/status', { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      dot.className = 'conn-dot ok';
+      label.textContent = espIP + ' ✓';
+      sConn.innerHTML = '<span class="dot"></span> EN LIGNE';
+      updateStatus(await r.json());
+    } else { throw new Error(); }
   } catch {
-    el.textContent = 'Hors ligne'; el.style.color='var(--red)';
+    dot.className = 'conn-dot err';
+    label.textContent = 'Hors ligne';
+    sConn.innerHTML = '<span class="dot" style="background:var(--red);animation:none;"></span> HORS LIGNE';
   }
 }
 
-// ── Send command ──────────────────────────────────────────────
-async function send(dir) {
-  if (!espIP) { alert('⚠️ Entrez l\'IP de l\'ESP32 d\'abord !'); return; }
-  document.getElementById('s-cmd').textContent = dir;
-  flashBtn('d-' + dir.toLowerCase());
+// ══════════════════════════════════════════════
+//  COMMANDES
+// ══════════════════════════════════════════════
+async function cmd(dir) {
+  if (currentMode === 'AUTO') return;
+  flashBtn('btn-' + dir.toLowerCase());
+  if (!espIP) return;
   try {
-    await fetch(`http://${espIP}/cmd?dir=${dir}`, {signal: AbortSignal.timeout(2000)});
-  } catch(e) { console.warn('ESP32 unreachable:', e); }
+    const r = await fetch(`${BASE()}/cmd?dir=${dir}&vitesse=${currentSpd}`,
+                          { signal: AbortSignal.timeout(2000) });
+    updateStatus(await r.json());
+  } catch(e) { console.warn('ESP32:', e); }
 }
 
+// Maintenir la direction tant que le bouton est pressé
+let holdTimer = null;
+function startCmd(dir) {
+  cmd(dir);
+  holdTimer = setInterval(() => cmd(dir), 200);
+}
+function stopCmd() {
+  clearInterval(holdTimer);
+  holdTimer = null;
+  cmd('STOP');
+}
+
+async function setSpeed(v) {
+  currentSpd = parseInt(v);
+  document.getElementById('spd-val').textContent = v + ' / 255';
+  document.getElementById('s-spd').textContent = v;
+  if (!espIP) return;
+  try { await fetch(`${BASE()}/cmd?vitesse=${v}`, { signal: AbortSignal.timeout(2000) }); } catch{}
+}
+
+async function setMode(m) {
+  currentMode = m;
+  document.getElementById('mode-manuel').classList.toggle('on', m === 'MANUEL');
+  document.getElementById('mode-auto').classList.toggle('on', m === 'AUTO');
+  document.getElementById('s-mode').textContent = m;
+  if (!espIP) return;
+  try { await fetch(`${BASE()}/cmd?mode=${m === 'AUTO' ? 'AUTO' : 'MANUEL'}`,
+                    { signal: AbortSignal.timeout(2000) }); } catch{}
+}
+
+// ══════════════════════════════════════════════
+//  STATUS POLLING
+// ══════════════════════════════════════════════
+function updateStatus(d) {
+  if (!d) return;
+  document.getElementById('s-cmd').textContent  = d.cmd  || '—';
+  document.getElementById('s-mode').textContent = d.auto ? 'AUTO' : 'MANUEL';
+  document.getElementById('s-spd').textContent  = d.vitesse || '—';
+  const dist = parseFloat(d.distance);
+  document.getElementById('dist-num').innerHTML =
+    (dist > 900 ? '∞' : dist.toFixed(1)) + ' <span>cm</span>';
+  drawRadar(dist);
+}
+
+setInterval(async () => {
+  if (!espIP) return;
+  try {
+    const r = await fetch(`${BASE()}/status`, { signal: AbortSignal.timeout(2000) });
+    updateStatus(await r.json());
+    document.getElementById('conn-dot').className = 'conn-dot ok';
+  } catch {
+    document.getElementById('conn-dot').className = 'conn-dot err';
+  }
+}, 1000);
+
+// ══════════════════════════════════════════════
+//  RADAR CANVAS
+// ══════════════════════════════════════════════
+function drawRadar(dist) {
+  const c = document.getElementById('radar-canvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height, cx = W/2, cy = H - 10, R = H - 20;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Arcs de grille
+  [0.25, 0.5, 0.75, 1].forEach(f => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * f, Math.PI, 0);
+    ctx.strokeStyle = f === 1 ? '#1a3050' : '#0d1e30';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#2a4a6a';
+    ctx.font = '9px Share Tech Mono';
+    ctx.fillText(Math.round(300 * f) + 'cm', cx + R * f + 2, cy - 2);
+  });
+
+  // Lignes radiales
+  [-60, -30, 0, 30, 60].forEach(a => {
+    const x2 = cx + R * Math.sin(a * Math.PI / 180);
+    const y2 = cy - R * Math.cos(a * Math.PI / 180);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x2, y2);
+    ctx.strokeStyle = '#0d1e30'; ctx.lineWidth = 1; ctx.stroke();
+  });
+
+  // Zone de détection
+  const maxDist = 300;
+  const ratio   = Math.min(dist, maxDist) / maxDist;
+  const col     = dist < 20 ? '#ff1744' : dist < 50 ? '#ff6b35' : '#39ff14';
+
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, R * ratio, Math.PI, 0);
+  ctx.closePath();
+  ctx.fillStyle = dist < 20 ? 'rgba(255,23,68,.15)' : dist < 50 ? 'rgba(255,107,53,.12)' : 'rgba(57,255,20,.08)';
+  ctx.fill();
+
+  // Point obstacle
+  ctx.beginPath();
+  ctx.arc(cx, cy - R * ratio, 6, 0, Math.PI * 2);
+  ctx.fillStyle = col;
+  ctx.shadowBlur = 14; ctx.shadowColor = col;
+  ctx.fill(); ctx.shadowBlur = 0;
+}
+drawRadar(999);
+
+// ══════════════════════════════════════════════
+//  FLASH BOUTON
+// ══════════════════════════════════════════════
 function flashBtn(id) {
   const b = document.getElementById(id);
   if (!b) return;
   b.classList.add('active');
-  setTimeout(()=>b.classList.remove('active'), 300);
+  setTimeout(() => b.classList.remove('active'), 250);
 }
 
-// ── Voice ─────────────────────────────────────────────────────
+// ══════════════════════════════════════════════
+//  CLAVIER
+// ══════════════════════════════════════════════
+const keyMap = {
+  'ArrowUp':'AVANT','ArrowDown':'ARRIERE',
+  'ArrowLeft':'GAUCHE','ArrowRight':'DROITE',' ':'STOP'
+};
+document.addEventListener('keydown', e => {
+  if (keyMap[e.key]) { e.preventDefault(); cmd(keyMap[e.key]); }
+});
+document.addEventListener('keyup', e => {
+  if (keyMap[e.key] && keyMap[e.key] !== 'STOP') cmd('STOP');
+});
+
+// ══════════════════════════════════════════════
+//  COMMANDE VOCALE (HTTPS ✓)
+// ══════════════════════════════════════════════
 let recognition = null, isListening = false;
 
 function toggleVoice() {
   if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-    document.getElementById('transcript').innerHTML =
-      '<span style="color:var(--red)">⚠️ Web Speech API non supportée.<br>Utiliser Chrome sur Android.</span>';
+    document.getElementById('voice-log').textContent =
+      '⚠️ Web Speech API non supportée. Utiliser Chrome sur Android.';
     return;
   }
   if (isListening) { recognition.stop(); return; }
@@ -184,73 +408,52 @@ function toggleVoice() {
 
   recognition.onstart = () => {
     isListening = true;
-    document.getElementById('mic-btn').classList.add('listening');
-    document.getElementById('mic-btn').textContent = '🔴';
-    document.getElementById('mic-label').textContent = 'EN ÉCOUTE — PARLEZ';
-    document.getElementById('transcript').textContent = '...';
+    document.getElementById('voice-btn').classList.add('listening');
+    document.getElementById('voice-label').textContent = 'EN ÉCOUTE...';
+    document.getElementById('mic-icon').textContent = '🔴';
+    document.getElementById('voice-log').textContent = 'Parlez maintenant...';
   };
-
   recognition.onend = () => {
     isListening = false;
-    document.getElementById('mic-btn').classList.remove('listening');
-    document.getElementById('mic-btn').textContent = '🎤';
-    document.getElementById('mic-label').textContent = 'APPUYER POUR PARLER';
+    document.getElementById('voice-btn').classList.remove('listening');
+    document.getElementById('voice-label').textContent = 'ACTIVER MICROPHONE';
+    document.getElementById('mic-icon').textContent = '🎤';
   };
-
-  recognition.onerror = (e) => {
-    let msg = e.error;
-    if (e.error === 'not-allowed') msg = '🔒 Microphone refusé — autoriser dans le navigateur';
+  recognition.onerror = e => {
+    let msg = 'Erreur : ' + e.error;
+    if (e.error === 'not-allowed') msg = '🔒 Microphone refusé — autoriser dans Chrome';
     if (e.error === 'network')     msg = '🌐 Erreur réseau Speech API';
-    document.getElementById('transcript').innerHTML = `<span style="color:var(--red)">${msg}</span>`;
+    document.getElementById('voice-log').textContent = msg;
   };
-
-  recognition.onresult = (e) => {
-    const idx  = e.results.length - 1;
-    const text = e.results[idx][0].transcript.toLowerCase().trim();
+  recognition.onresult = e => {
+    const idx   = e.results.length - 1;
+    const text  = e.results[idx][0].transcript.toLowerCase().trim();
     const final = e.results[idx].isFinal;
-    document.getElementById('transcript').innerHTML =
-      `${final ? '✓' : '…'} <b>« ${text} »</b>`;
+    document.getElementById('voice-log').textContent = (final ? '✓ ' : '… ') + '« ' + text + ' »';
     if (final) processVoice(text);
   };
-
   recognition.start();
 }
 
-// ── NLP simple ────────────────────────────────────────────────
 const voiceMap = [
   { cmd:'AVANT',   kw:['avant','avance','avancer','go','forward','en avant'] },
-  { cmd:'ARRIERE', kw:['arrière','arriere','recule','reculer','back','arrière','retour'] },
+  { cmd:'ARRIERE', kw:['arrière','arriere','recule','reculer','back','retour'] },
   { cmd:'GAUCHE',  kw:['gauche','left','tourne gauche','à gauche'] },
   { cmd:'DROITE',  kw:['droite','right','tourne droite','à droite'] },
-  { cmd:'STOP',    kw:['stop','arrête','arreter','halte','pause','stop stop'] },
+  { cmd:'STOP',    kw:['stop','arrête','arreter','halte','pause'] },
   { cmd:'AUTO',    kw:['automatique','auto','radar','mode auto'] },
   { cmd:'MANUEL',  kw:['manuel','manuelle','manual','mode manuel'] },
 ];
 
-async function processVoice(text) {
-  for (const { cmd, kw } of voiceMap) {
+function processVoice(text) {
+  for (const { cmd: c, kw } of voiceMap) {
     if (kw.some(k => text.includes(k))) {
-      if (cmd === 'AUTO' || cmd === 'MANUEL') {
-        await fetch(`http://${espIP}/cmd?mode=${cmd}`, {signal: AbortSignal.timeout(2000)}).catch(()=>{});
-        document.getElementById('s-cmd').textContent = 'MODE ' + cmd;
-      } else {
-        await send(cmd);
-      }
-      return;
+      if (c === 'AUTO' || c === 'MANUEL') { setMode(c); return; }
+      cmd(c); return;
     }
   }
-  document.getElementById('transcript').innerHTML +=
-    ' <span style="color:#4a6a8a">— non reconnu</span>';
+  document.getElementById('voice-log').textContent += ' — non reconnu';
 }
-
-// ── Keyboard ──────────────────────────────────────────────────
-const kmap = {'ArrowUp':'AVANT','ArrowDown':'ARRIERE','ArrowLeft':'GAUCHE','ArrowRight':'DROITE',' ':'STOP'};
-document.addEventListener('keydown', e => { if(kmap[e.key]){ e.preventDefault(); send(kmap[e.key]); } });
-document.addEventListener('keyup',   e => { if(kmap[e.key] && kmap[e.key]!=='STOP') send('STOP'); });
-
-// ── Init ──────────────────────────────────────────────────────
-if (espIP) ping();
-setInterval(ping, 10000);
 </script>
 </body>
 </html>
